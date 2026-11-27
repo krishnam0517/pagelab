@@ -1,0 +1,16 @@
+# Compiled C/C++ build artifacts
+build/
+bin/
+*.o
+
+# Generated simulation outputs & huge Valgrind traces
+results/
+traces/
+*.csv
+*.json
+*.trace
+
+# Python cache & virtual environments
+__pycache__/
+.venv/
+venv/

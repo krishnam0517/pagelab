@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>PageLab Studio — Virtual Memory & Predictive Paging Software</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --sidebar: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Left App Sidebar */
+    aside {
+      width: 240px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 12px;
+    }
+
+    .brand {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #38bdf8;
+      padding: 0 10px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand span {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 400;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .nav-item {
+      padding: 11px 12px;
+      margin-top: 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-item:hover {
+      background: rgba(56, 189, 248, 0.08);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: rgba(59, 130, 246, 0.18);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    /* Main Workspace Container */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 18px 22px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      background: var(--card);
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.75rem;
+      color: var(--muted);
+      gap: 4px;
+    }
+
+    select,
+    input[type="number"],
+    input[type="text"],
+    button {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+    }
+
+    button {
+      background: var(--blue);
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    button.sec {
+      background: #334155;
+    }
+
+    button.export {
+      background: var(--green);
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: #e2e8f0;
+    }
+
+    /* Hardware Pipeline */
+    .pipeline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+      text-align: center;
+    }
+
+    .stage {
+      flex: 1;
+      padding: 10px 6px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 2px solid var(--border);
+    }
+
+    .stage.hit {
+      border-color: var(--green);
+    }
+
+    .stage.pt {
+      border-color: var(--blue);
+    }
+
+    .stage.zram {
+      border-color: var(--amber);
+    }
+
+    .stage.pf {
+      border-color: var(--purple);
+    }
+
+    .stage.fault {
+      border-color: var(--red);
+    }
+
+    .frames-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .frame-box {
+      background: #0f172a;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .frame-box.active {
+      border-color: var(--amber);
+      transform: scale(1.04);
+    }
+
+    .frame-id {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .frame-vpn {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat {
+      background: #0f172a;
+      padding: 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .stat-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    .bar-row {
+      margin-bottom: 9px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 3px;
+    }
+
+    .bar-bg {
+      background: #0f172a;
+      height: 12px;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--blue);
+    }
+
+    .bar-fill.opt {
+      background: var(--green);
+    }
+
+    .bar-fill.sel {
+      background: var(--amber);
+    }
+
+    /* Kernel Event Log */
+    .console {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      height: 155px;
+      overflow-y: auto;
+      padding: 10px;
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+    }
+
+    .log-line {
+      margin-bottom: 4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      background: #0f172a;
+    }
+  </style>
+</head>
+
+<body>
+  <aside>
+    <div class="brand">PageLab Studio<span>OS Virtual Memory Workbench</span></div>
+    <div class="nav-item active" onclick="switchView('debugger', this)">⚡ Live Pipeline Debugger</div>
+    <div class="nav-item" onclick="switchView('traces', this)">📂 Trace File Studio</div>
+    <div class="nav-item" onclick="switchView('sweep', this)">📈 Frame Sweep & Thrashing</div>
+    <div class="nav-item" onclick="switchView('sandbox', this)">🧪 Custom Trace Sandbox</div>
+    <div style="margin-top:auto; font-size:0.75rem; color:var(--muted); padding:8px;">
+      Engine: C++17 Multi-Level PT<br />Features: TLB • Stride Prefetch • zram
+    </div>
+  </aside>
+
+  <main>
+    <!-- Global Hardware Configuration Toolbar -->
+    <div class="topbar">
+      <label>Replacement Policy
+        <select id="policy">
+          <option value="FIFO">FIFO</option>
+          <option value="LRU">LRU</option>
+          <option value="CLOCK">Clock (2nd Chance)</option>
+          <option value="LFU">LFU</option>
+          <option value="OPTIMAL">Optimal (Belady)</option>
+        </select>
+      </label>
+      <label>RAM Frames
+        <input id="frames" type="number" value="3" min="1" max="32" style="width:75px;" />
+      </label>
+      <label>TLB Entries
+        <input id="tlb" type="number" value="2" min="0" max="32" style="width:75px;" />
+      </label>
+      <label>zram Pool
+        <input id="zram" type="number" value="2" min="0" max="16" style="width:75px;" />
+      </label>
+      <label style="flex-direction:row; align-items:center; gap:6px; padding-bottom:6px; cursor:pointer;">
+        <input id="prefetch" type="checkbox" /> Stride Prefetcher
+      </label>
+      <button onclick="runActiveMode()">▶ Execute Simulation</button>
+      <button class="export" onclick="window.location='/api/download_csv'">⬇ Export CSV Report</button>
+    </div>
+
+    <!-- VIEW 1: LIVE PIPELINE DEBUGGER -->
+    <div id="view-debugger" class="view active">
+      <div class="grid-2">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>Hardware Address Translation & Physical Frame State</h2>
+            <span id="stepCounter" style="color:var(--muted); font-size:0.85rem;">Step 0 / 0</span>
+          </div>
+
+          <div class="pipeline">
+            <div class="stage" id="st-va">
+              <div style="font-size:0.72rem;color:var(--muted);">Virtual Address</div>
+              <div id="va-val" style="font-weight:700;margin-top:4px;">—</div>
+            </div>
+            <div>→</div>
+            <div class="stage" id="st-tlb">
+              <div style="font-size:0.72rem;color:var(--muted);">TLB Lookup</div>
+              <div id="tlb-val" style="font-weight:700;margin-top:4px;">—</div>
+            </div>
+            <div>→</div>
+            <div class="stage" id="st-pt">
+              <div style="font-size:0.72rem;color:var(--muted);">4-Level PT / zram</div>
+              <div id="pt-val" style="font-weight:700;margin-top:4px;">—</div>
+            </div>
+            <div>→</div>
+            <div class="stage" id="st-ram">
+              <div style="font-size:0.72rem;color:var(--muted);">Physical RAM</div>
+              <div id="ram-val" style="font-weight:700;margin-top:4px;">—</div>
+            </div>
+          </div>
+
+          <div style="font-size:0.8rem; color:var(--muted);">Resident Physical RAM Frames:</div>
+          <div class="frames-grid" id="framesGrid"></div>
+
+          <div style="font-size:0.8rem; color:var(--amber); margin-top:12px;">Compressed zram Swap Pool:</div>
+          <div class="frames-grid" id="zramGrid"></div>
+
+          <div style="display:flex; gap:8px; align-items:center; margin-top:14px;">
+            <button class="sec" onclick="prevStep()">◀ Prev</button>
+            <button onclick="togglePlay()" id="playBtn">▶ Auto Play</button>
+            <button class="sec" onclick="nextStep()">Next ▶</button>
+            <input type="range" id="stepSlider" min="0" max="0" value="0" style="flex:1;"
+              oninput="goToStep(parseInt(this.value))" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Telemetry & Policy Benchmark</h2>
+          <div class="stats-row">
+            <div class="stat">
+              <div style="font-size:0.72rem;color:var(--muted);">Page Faults</div>
+              <div class="stat-val" id="stat-faults">—</div>
+            </div>
+            <div class="stat">
+              <div style="font-size:0.72rem;color:var(--muted);">TLB Hit Ratio</div>
+              <div class="stat-val" id="stat-tlb">—</div>
+            </div>
+            <div class="stat">
+              <div style="font-size:0.72rem;color:var(--muted);">Effective Time</div>
+              <div class="stat-val" id="stat-eat">—</div>
+            </div>
+            <div class="stat">
+              <div style="font-size:0.72rem;color:var(--muted);">Fault Rate</div>
+              <div class="stat-val" id="stat-frate">—</div>
+            </div>
+            <div class="stat">
+              <div style="font-size:0.72rem;color:var(--muted);">zram Soft Hits</div>
+              <div class="stat-val" id="stat-zram" style="color:var(--amber);">—</div>
+            </div>
+            <div class="stat">
+              <div style="font-size:0.72rem;color:var(--muted);">Prefetch Saves</div>
+              <div class="stat-val" id="stat-pf" style="color:var(--purple);">—</div>
+            </div>
+          </div>
+          <div id="barsContainer"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Kernel Memory Management Event Log</h2>
+        <div class="console" id="kernelLog"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: TRACE FILE STUDIO -->
+    <div id="view-traces" class="view">
+      <div class="card">
+        <h2>Valgrind Lackey & Real Program Trace Loader</h2>
+        <p style="color:var(--muted); font-size:0.88rem;">Upload a Valgrind <code>--trace-mem=yes</code> file or select
+          an existing trace in <code>traces/</code> to benchmark real workloads.</p>
+        <div style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+          <label>Select Trace File in workspace
+            <select id="traceSelect" style="min-width:220px;"></select>
+          </label>
+          <label>Sample Every N-th Line
+            <input id="sampleRate" type="number" value="10" min="1" max="1000" style="width:90px;" />
+          </label>
+          <label>Max References
+            <input id="maxEntries" type="number" value="5000" min="100" max="500000" style="width:110px;" />
+          </label>
+          <button onclick="runFromTraceFile()">Run Selected Trace</button>
+        </div>
+        <hr style="border-color:var(--border); margin:16px 0;" />
+        <div style="display:flex; gap:10px; align-items:center;">
+          <input type="file" id="uploadInput" />
+          <button class="sec" onclick="uploadTrace()">Upload Trace to Studio</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: FRAME SWEEP & THRASHING -->
+    <div id="view-sweep" class="view">
+      <div class="card">
+        <h2>Multi-Frame Sweep & Thrashing Curve Analyzer</h2>
+        <div style="display:flex; gap:12px; align-items:flex-end; margin-bottom:14px;">
+          <label>Min Frames <input id="sMin" type="number" value="2" min="1" max="64" style="width:75px;" /></label>
+          <label>Max Frames <input id="sMax" type="number" value="10" min="2" max="128" style="width:75px;" /></label>
+          <label>Step <input id="sStep" type="number" value="1" min="1" max="16" style="width:75px;" /></label>
+          <button onclick="runSweep()">Run Sweep Across All 5 Policies</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table id="sweepTable">
+            <thead>
+              <tr>
+                <th>Frames</th>
+                <th>Policy</th>
+                <th>Page Faults</th>
+                <th>Fault Rate</th>
+                <th>TLB Hit %</th>
+                <th>EAT (ms)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 4: CUSTOM TRACE SANDBOX -->
+    <div id="view-sandbox" class="view">
+      <div class="card">
+        <h2>Custom Page Reference Sequence Sandbox</h2>
+        <p style="color:var(--muted); font-size:0.88rem;">Enter any comma- or space-separated list of Virtual Page
+          Numbers (VPNs) to test custom anomalies or loop patterns:</p>
+        <input id="customSeq" type="text" value="1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5"
+          style="width:100%; margin-bottom:12px; font-family:Consolas,monospace;" />
+        <button onclick="runCustomSeq()">Simulate Custom Sequence</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let currentMode = 'belady';
+    let steps = [];
+    let currentIdx = 0;
+    let playTimer = null;
+
+    function switchView(name, el) {
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      el.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + name).classList.add('active');
+      if (name === 'traces') refreshTraceList();
+    }
+
+    async function refreshTraceList() {
+      const res = await fetch('/api/traces');
+      const data = await res.json();
+      const sel = document.getElementById('traceSelect');
+      sel.innerHTML = data.traces.map(t => `<option value="${t}">${t}</option>`).join('');
+    }
+
+    async function uploadTrace() {
+      const inp = document.getElementById('uploadInput');
+      if (!inp.files.length) return;
+      const fd = new FormData();
+      fd.append('trace_file', inp.files[0]);
+      await fetch('/api/upload_trace', { method: 'POST', body: fd });
+      await refreshTraceList();
+      alert('Trace uploaded successfully!');
+    }
+
+    function runFromTraceFile() {
+      currentMode = 'file';
+      switchView('debugger', document.querySelector('.nav-item'));
+      runActiveMode();
+    }
+
+    function runCustomSeq() {
+      currentMode = 'custom';
+      switchView('debugger', document.querySelector('.nav-item'));
+      runActiveMode();
+    }
+
+    async function runActiveMode() {
+      stopPlay();
+      const params = new URLSearchParams({
+        mode: currentMode,
+        policy: document.getElementById('policy').value,
+        frames: document.getElementById('frames').value,
+        tlb: document.getElementById('tlb').value,
+        zram: document.getElementById('zram').value,
+        prefetch: document.getElementById('prefetch').checked ? '1' : '0',
+        trace_file: document.getElementById('traceSelect').value || '',
+        sample: document.getElementById('sampleRate').value,
+        max_entries: document.getElementById('maxEntries').value,
+        custom_seq: document.getElementById('customSeq').value
+      });
+
+      const res = await fetch('/api/run?' + params.toString());
+      const data = await res.json();
+      if (data.error) { alert(data.error); return; }
+
+      steps = data.visual.steps;
+      const s = data.visual.summary;
+      document.getElementById('stat-faults').textContent = `${s.page_faults} / ${s.total_references}`;
+      document.getElementById('stat-frate').textContent = `${(s.page_fault_rate * 100).toFixed(1)}%`;
+      document.getElementById('stat-tlb').textContent = `${(s.tlb_hit_ratio * 100).toFixed(1)}%`;
+      document.getElementById('stat-eat').textContent = `${(s.eat_ns / 1e6).toFixed(3)} ms`;
+      document.getElementById('stat-zram').textContent = `${s.zram_hits}`;
+      document.getElementById('stat-pf').textContent = `${s.prefetch_hits}`;
+
+      // Render Comparison Bars
+      const container = document.getElementById('barsContainer');
+      container.innerHTML = '';
+      const maxF = Math.max(1, ...data.comparison.map(r => parseInt(r.page_faults)));
+      data.comparison.forEach(r => {
+        const f = parseInt(r.page_faults);
+        const cls = r.policy === 'OPTIMAL' ? 'opt' : (r.policy === data.visual.policy ? 'sel' : '');
+        container.innerHTML += `
+          <div class="bar-row">
+            <div class="bar-label"><span><strong>${r.policy}</strong></span><span>${f} faults</span></div>
+            <div class="bar-bg"><div class="bar-fill ${cls}" style="width:${(f / maxF) * 100}%"></div></div>
+          </div>`;
+      });
+
+      document.getElementById('stepSlider').max = Math.max(0, steps.length - 1);
+      goToStep(0);
+    }
+
+    async function runSweep() {
+      const params = new URLSearchParams({
+        mode: currentMode,
+        f_min: document.getElementById('sMin').value,
+        f_max: document.getElementById('sMax').value,
+        f_step: document.getElementById('sStep').value,
+        tlb: document.getElementById('tlb').value,
+        trace_file: document.getElementById('traceSelect').value || ''
+      });
+      const res = await fetch('/api/sweep?' + params.toString());
+      const data = await res.json();
+      const tbody = document.querySelector('#sweepTable tbody');
+      tbody.innerHTML = data.sweep.map(r => `
+        <tr>
+          <td>${r.frames}</td>
+          <td><strong>${r.policy}</strong></td>
+          <td>${r.page_faults}</td>
+          <td>${(parseFloat(r.page_fault_rate) * 100).toFixed(1)}%</td>
+          <td>${(parseFloat(r.tlb_hit_ratio) * 100).toFixed(1)}%</td>
+          <td>${(parseFloat(r.eat_ns) / 1e6).toFixed(3)} ms</td>
+        </tr>`).join('');
+    }
+
+    function goToStep(idx) {
+      if (!steps.length) return;
+      currentIdx = Math.max(0, Math.min(idx, steps.length - 1));
+      document.getElementById('stepSlider').value = currentIdx;
+      const st = steps[currentIdx];
+      document.getElementById('stepCounter').textContent = `Step ${st.step} / ${steps.length}`;
+      document.getElementById('va-val').textContent = `VPN ${st.vpn} (${st.op})`;
+      document.getElementById('tlb-val').textContent = st.event === 'TLB_HIT' ? 'HIT' : 'MISS';
+      document.getElementById('pt-val').textContent = st.event.replace('_', ' ');
+      document.getElementById('ram-val').textContent = `Frame #${st.frame}`;
+
+      const grid = document.getElementById('framesGrid');
+      grid.innerHTML = st.frames.map((vpn, i) => `
+        <div class="frame-box ${i === st.frame ? 'active' : ''}">
+          <div class="frame-id">Frame #${i}</div>
+          <div class="frame-vpn">${vpn >= 0 ? 'VPN ' + vpn : 'Empty'}</div>
+        </div>`).join('');
+
+      const zgrid = document.getElementById('zramGrid');
+      zgrid.innerHTML = (st.zram && st.zram.length)
+        ? st.zram.map(z => `<div class="frame-box" style="border-color:var(--amber);"><div class="frame-id">Compressed</div><div class="frame-vpn" style="color:var(--amber);">zVPN ${z}</div></div>`).join('')
+        : '<span style="font-size:0.8rem;color:var(--muted);">No compressed pages in zram</span>';
+
+      // Incrementally render Kernel Log up to the current step only
+      const logBox = document.getElementById('kernelLog');
+      const visibleSteps = steps.slice(0, currentIdx + 1);
+      logBox.innerHTML = visibleSteps.map((item, i) => {
+        const isLatest = (i === currentIdx);
+        const style = isLatest ? 'color:#38bdf8; font-weight:600;' : 'color:#94a3b8;';
+        return `<div class="log-line" style="${style}">[Step ${String(item.step).padStart(3, '0')}] OP=${item.op} VPN=${item.vpn} → <strong>${item.event}</strong> (Frame #${item.frame}${item.evicted_vpn >= 0 ? ', Evicted VPN ' + item.evicted_vpn : ''}${item.prefetched_vpn >= 0 ? ', Prefetched VPN ' + item.prefetched_vpn : ''})</div>`;
+      }).join('');
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function nextStep() { if (currentIdx < steps.length - 1) goToStep(currentIdx + 1); else stopPlay(); }
+    function prevStep() { if (currentIdx > 0) goToStep(currentIdx - 1); }
+    function togglePlay() {
+      if (playTimer) { stopPlay(); return; }
+      document.getElementById('playBtn').textContent = '⏸ Pause';
+      playTimer = setInterval(nextStep, 600);
+    }
+    function stopPlay() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      document.getElementById('playBtn').textContent = '▶ Auto Play';
+    }
+
+    runActiveMode();
+  </script>
+</body>
+
+</html>
